@@ -486,6 +486,13 @@ export const KinahOdSate = {
           boundKina: 0,
           total: 1000,
         },
+          {
+          mode: "简单",
+          energy: 80,
+          kina: 1000,
+          boundKina: 0,
+          total: 1000,
+        },
       ],
     },
     {
@@ -602,7 +609,20 @@ export const KinahOdSateGlobal = {
   ],
 
   // 国际服暂无圣域副本（保留空数组，UI 会自动隐藏「圣域」页签）
-  sanctuary: [],
+  sanctuary: [   {
+      stars: 5,
+      name: "深渊重铸: 卢德菜",
+      key: "s1",
+      difficulties: [
+        {
+          mode: "默认",
+          energy: 80,
+          kina: 400,
+          boundKina: 0,
+          total: 400,
+        },
+      ],
+    },],
 };
 
 // 区域 -> 副本配置映射：台服(tw)、韩服(kr) 共用一套；国际服(global) 独立一套
@@ -803,19 +823,19 @@ export const updateLogs = ref([
     tag: "重要",
     tagClass:
       "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/50",
-    title: "数据库同步与数据安全提示",
+    title: "由于我已经退坑了，所以有提的更改请详细说明一下，谢谢",
     desc:
-      "免费云端数据库偶尔受网络影响波动，建议经常前往【存储设置】进行手动同步，或通过【设置】定期导出导入本地备份防丢失。",
+      "例如添加了副本，你要告诉我消耗多少奥德获取多少吉纳和绑定吉纳。虽然我退坑了只要有人提bug我一定会改！！！！",
       
   },
-  {
-    tag: "新更新",
-    tagClass:
-      "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/50",
-    title: "同步近期游戏更改，感谢b友【zoieder】提供的游戏信息数据支持。",
-    desc:
-      "",
-  },
+  // {
+  //   tag: "新更新",
+  //   tagClass:
+  //     "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/50",
+  //   title: "同步近期游戏更改，感谢b友【zoieder】提供的游戏信息数据支持。",
+  //   desc:
+  //     "",
+  // },
   //   {
   //   tag: "新功能",
   //   tagClass:

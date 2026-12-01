@@ -1,7 +1,7 @@
 /*
  * @Author: whq
  * @Date: 2026-02-08 09:11:19
- * @LastEditTime: 2026-11-16 08:35:08
+ * @LastEditTime: 2026-12-02 07:58:40
  * @LastEditors: fofo wang 313612895@qq.com
  * @Description:
  * @FilePath: /aion2-portal/nuxt.config.ts
@@ -121,7 +121,7 @@ export default defineNuxtConfig({
       // 纯本地模式标记：开启后无登录、无鉴权、仅 IndexedDB + 多角色管理
       noSupabase,
       // 格式：AIon2 S3 v0.1.7 (20260812)
-      appVersion: `AIon2 S3 v0.4.12 (${new Date().toISOString().slice(0, 10).replace(/-/g, "")})`,
+      appVersion: `AIon2 S3 v0.4.13 (${new Date().toISOString().slice(0, 10).replace(/-/g, "")})`,
     },
   },
   tailwindcss: {
