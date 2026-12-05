@@ -489,9 +489,9 @@ export const KinahOdSate = {
           {
           mode: "简单",
           energy: 80,
-          kina: 1000,
+          kina: 700,
           boundKina: 0,
-          total: 1000,
+          total: 700,
         },
       ],
     },
