@@ -685,6 +685,30 @@ const regionKinaStats = computed(() => {
   });
 });
 
+// 6. 总奥德能量按区服拆分（台服 / 韩服 / 国际服，区服内小区合并）
+const regionEnergyStats = computed(() => {
+  const chars =
+    activeTabGroup.value === "all"
+      ? gameData.value?.characters || []
+      : (gameData.value?.characters || []).filter((c) => c.group === activeTabGroup.value);
+
+  const buckets = {};
+  regionKinaMeta.forEach((meta) => {
+    buckets[meta.id] = 0;
+  });
+
+  chars.forEach((char) => {
+    const regionId = getCharRegion(char);
+    const key = buckets[regionId] === undefined ? "tw" : regionId;
+    buckets[key] += (char.energy || 0) + (char.storedEnergy || 0);
+  });
+
+  return regionKinaMeta.map((meta) => ({
+    ...meta,
+    value: buckets[meta.id],
+  }));
+});
+
 // 顶部统计面板结束
 
 // 打开新增角色弹窗
@@ -2334,15 +2358,6 @@ const handleSync = async (parsedData) => {
 };
 
 //============================组角色卡片列表事件处理/开始============================
-// 分组角色卡片列表删除角色事件处理
-const groupCharacterPanelHandleDelete = async (char) => {
-  const targetId = char.id ?? char.characterId;
-  gameData.value.characters = gameData.value.characters.filter((c) => {
-    const cId = c.id ?? c.characterId;
-    return cId !== targetId;
-  });
-  await saveData("", "删除角色====deleteCharacter");
-};
 // 分组角色卡片列表切换锁定事件处理
 const groupCharacterPanelHandleToggleLock = async (char) => {
   // 默认不锁定，取反切换
@@ -2483,12 +2498,6 @@ const groupCharacterPanelHandleDeleteCharacter = async (delChar) => {
 const groupCharacterPanelHandleToggleTask = async (char, field) => {
   const updatedChar = { ...char, [field]: !char[field] };
   await groupCharacterPanelHandleUpdateCharacter(updatedChar);
-};
-
-// 分组角色卡片列表消耗能量事件处理
-const groupCharacterPanelHandleConsumeEnergy = async (char) => {
-  char.energy = 0;
-  await groupCharacterPanelHandleUpdateCharacter(char);
 };
 
 //================ 成长副本 开始================
@@ -3952,10 +3961,10 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
     </div>
     <!-- 顶部数据面板 -->
     <!-- ================= 顶部数据面板 ================= -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
       <!-- 总角色数 -->
       <div
-        class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-4"
+        class="lg:col-span-2 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-4"
       >
         <!-- 左侧：总角色数 -->
         <div class="shrink-0">
@@ -4053,7 +4062,7 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
       </div>
 
       <!-- 📌 吉纳收益统计卡片（支持今日与本周双维展示） -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:col-span-3">
         <!-- ================= 1. 今日收益统计卡片 ================= -->
         <div
           class="bg-white dark:bg-slate-900/90 backdrop-blur-md p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
@@ -4223,16 +4232,17 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
 
       <!-- 3. 总奥德能量 (点) -->
       <div
-        class="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+        class="lg:col-span-1 bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
       >
         <div>
-          <div
-            class="text-slate-400 dark:text-slate-500 text-xs font-bold tracking-wider uppercase"
-          >
-            总奥德能量 (点)
-
+          <div class="flex flex-wrap items-center justify-between gap-1">
             <span
-              class="text-[10px] font-black px-2.5 py-0.5 rounded-lg bg-[#45a6d5]/10 dark:bg-[#45a6d5]/20 text-[#45a6d5] border border-[#45a6d5]/20 dark:border-[#45a6d5]/30"
+              class="text-slate-400 dark:text-slate-500 text-xs font-bold tracking-wider uppercase"
+            >
+              总奥德能量 (点)
+            </span>
+            <span
+              class="text-[9px] font-black px-2 py-0.5 rounded-lg bg-[#45a6d5]/10 dark:bg-[#45a6d5]/20 text-[#45a6d5] border border-[#45a6d5]/20 dark:border-[#45a6d5]/30"
             >
               {{
                 activeTabGroup === "all"
@@ -4242,9 +4252,30 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
             </span>
           </div>
           <div
-            class="text-3xl font-black mt-2 text-amber-600 dark:text-amber-400 tracking-tight"
+            class="text-2xl font-black mt-2 text-amber-600 dark:text-amber-400 tracking-tight"
           >
             {{ totalEnergy }}
+          </div>
+
+          <!-- 按区服拆分（区服内小区合并，窄卡片下改为纵向排列） -->
+          <div class="mt-3 flex flex-col gap-1">
+            <div
+              v-for="region in regionEnergyStats"
+              :key="region.id"
+              class="rounded-lg border px-2 py-1 flex items-center justify-between gap-1"
+              :class="region.chip"
+            >
+              <div class="flex items-center gap-1 min-w-0">
+                <span class="w-1 h-1 rounded-full shrink-0" :class="region.dot"></span>
+                <span class="text-[9px] font-black truncate" :class="region.text">{{
+                  region.label
+                }}</span>
+              </div>
+              <div class="text-[11px] font-black text-slate-700 dark:text-slate-200 shrink-0">
+                {{ region.value
+                }}<span class="ml-0.5 text-[9px] font-bold text-slate-400">点</span>
+              </div>
+            </div>
           </div>
         </div>
         <div
@@ -4256,7 +4287,7 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
 
       <!-- 4. 总吉纳（按区服合并：台服 / 韩服 / 国际服，不区分具体小区） -->
       <div
-        class="sm:col-span-2 md:col-span-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-shadow"
+        class="sm:col-span-2 md:col-span-3 lg:col-span-6 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-shadow"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -4267,11 +4298,6 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
               class="text-slate-400 dark:text-slate-500 text-xs font-bold tracking-wider uppercase"
             >
               总吉纳 (万)
-            </span>
-            <span
-              class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700/80"
-            >
-              区服合并 · 不分小区
             </span>
           </div>
           <span
@@ -5127,14 +5153,12 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
       :gameData="gameData"
       :gameDataOptions="gameDataOptions"
       :cardConfig="cardConfig"
-      @character-delete="groupCharacterPanelHandleDelete"
       @toggle-lock="groupCharacterPanelHandleToggleLock"
       @toggle-refresh="groupCharacterPanelHandleToggleRefresh"
       @update-character="groupCharacterPanelHandleUpdateCharacter"
       @update-groups="groupCharacterPanelHandleUpdateGroup"
       @toggle-task="groupCharacterPanelHandleToggleTask"
       @task-click="groupCharacterPanelHandleClickTask"
-      @consume-energy="groupCharacterPanelHandleConsumeEnergy"
       @delete-character="groupCharacterPanelHandleDeleteCharacter"
     />
     <!-- 极宽卡片式新增角色弹窗 (蓝白色调) -->

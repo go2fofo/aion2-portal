@@ -3,6 +3,61 @@ import { computed } from "vue";
 import { dungeonDecayRules, parseLogTimestamp } from "../config/userAdmin";
 import cloneDeep from "lodash/cloneDeep";
 import { calcPremiumRemainingDays } from "@/utils/index.ts";
+import { getCharRegion } from "@/utils/serverRegion";
+
+// ==================== 角色来源（区服）标识 ====================
+// 台服 / 韩服 / 国际服 / 自定义：卡片背景、边框与徽标均按来源区分
+const charSourceMap = {
+  tw: {
+    label: "台服",
+    dot: "bg-[#45a6d5]",
+    badge:
+      "bg-[#45a6d5]/10 text-[#3b95c0] border-[#45a6d5]/25 dark:bg-[#45a6d5]/20 dark:text-[#8ecdea] dark:border-[#45a6d5]/30",
+    card:
+      "border-l-4 border-l-[#45a6d5] border-[#45a6d5]/30 bg-gradient-to-br from-[#45a6d5]/10 via-white to-white dark:from-[#45a6d5]/20 dark:via-slate-900 dark:to-slate-900 dark:border-[#45a6d5]/30",
+  },
+  kr: {
+    label: "韩服",
+    dot: "bg-rose-500",
+    badge:
+      "bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900/70",
+    card:
+      "border-l-4 border-l-rose-400 dark:border-l-rose-500 border-rose-200/80 bg-gradient-to-br from-rose-50/80 via-white to-white dark:from-rose-950/30 dark:via-slate-900 dark:to-slate-900 dark:border-rose-900/60",
+  },
+  global: {
+    label: "国际服",
+    dot: "bg-emerald-500",
+    badge:
+      "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900/70",
+    card:
+      "border-l-4 border-l-emerald-400 dark:border-l-emerald-500 border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 dark:border-emerald-900/60",
+  },
+  custom: {
+    label: "自定义",
+    dot: "bg-slate-400 dark:bg-slate-300",
+    badge:
+      "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
+    card:
+      "border-l-4 border-l-slate-300 dark:border-l-slate-400 border-slate-300/80 bg-gradient-to-br from-slate-100/80 via-white to-white dark:from-slate-800/60 dark:via-slate-900 dark:to-slate-900 dark:border-slate-700/80",
+  },
+};
+
+// 判断角色来源：手动添加（自定义角色）优先，其余按 serverId / region 推导
+const getCharSource = (char) => {
+  if (!char) return charSourceMap.tw;
+
+  const isCustom =
+    char.isCustom === true ||
+    char.source === "custom" ||
+    char.region === "custom" ||
+    !char.characterId ||
+    typeof char.characterId !== "string";
+
+  if (isCustom) return charSourceMap.custom;
+
+  return charSourceMap[getCharRegion(char)] || charSourceMap.tw;
+};
+
 // 1. 定义 Props
 const props = defineProps({
   // 完整数据
@@ -760,8 +815,8 @@ const getGroupVIPInfo = (groupKey) => {
     <div
       v-for="char in charactersDefault"
       :key="char.characterId || char.id"
-      class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 p-2 rounded-3xl shadow-sm space-y-4 border-[#45a6d5] transition-all flex flex-col"
-      :class="char.locked ? 'opacity-95 bg-slate-50 dark:bg-slate-800/50' : ''"
+      class="relative p-2 rounded-3xl shadow-sm space-y-4 border transition-all flex flex-col"
+      :class="[getCharSource(char).card, char.locked ? 'opacity-90' : '']"
     >
       <!-- 右上角“游玩消耗”挂载式精致标签按钮（自适应列数大小） -->
       <button
@@ -934,6 +989,17 @@ const getGroupVIPInfo = (groupKey) => {
               class="text-[9px] font-bold text-slate-400 dark:text-slate-400 mt-0.5 flex items-center gap-1 truncate"
               @click="emit('task-click', char, '', 'globalModifyCharacter')"
             >
+              <span
+                class="shrink-0 inline-flex items-center gap-0.5 px-1 py-[1px] rounded text-[9px] font-black border"
+                :class="getCharSource(char).badge"
+                :title="`来源：${getCharSource(char).label}`"
+              >
+                <span
+                  class="w-1 h-1 rounded-full"
+                  :class="getCharSource(char).dot"
+                ></span>
+                {{ getCharSource(char).label }}
+              </span>
               <span>Lv.{{ char.characterLevel || 1 }}</span>
               <span>·</span>
               <span class="truncate">{{ char.raceName || "未知种族" }}</span>
@@ -2093,10 +2159,23 @@ const getGroupVIPInfo = (groupKey) => {
                     </template>
                   </div>
 
-                  <div
-                    class="text-[10px] font-bold text-sky-600/90 dark:text-sky-400/90 mt-1 truncate"
-                  >
-                    所属账号：【{{ getGroup(char.group)?.name || "未绑定分组" }}】
+                  <div class="flex items-center gap-1.5 mt-1 min-w-0">
+                    <span
+                      class="shrink-0 inline-flex items-center gap-0.5 px-1 py-[1px] rounded text-[9px] font-black border"
+                      :class="getCharSource(char).badge"
+                      :title="`来源：${getCharSource(char).label}`"
+                    >
+                      <span
+                        class="w-1 h-1 rounded-full"
+                        :class="getCharSource(char).dot"
+                      ></span>
+                      {{ getCharSource(char).label }}
+                    </span>
+                    <span
+                      class="text-[10px] font-bold text-sky-600/90 dark:text-sky-400/90 truncate"
+                    >
+                      所属账号：【{{ getGroup(char.group)?.name || "未绑定分组" }}】
+                    </span>
                   </div>
                   <div
                     class="inline-flex items-center gap-1.5 px-2 py-0.5 mt-1 rounded-md text-[10px] font-black border transition-all truncate"
