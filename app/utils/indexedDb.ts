@@ -10,7 +10,6 @@
 
 const DB_NAME = 'aion2_portal_db'
 const STORE_NAME = 'game_data'
-const DB_VERSION = 2
 import cloneDeep from "lodash/cloneDeep";
 
 export const STORES = {
@@ -19,8 +18,18 @@ export const STORES = {
   BACKUP_HISTORY: 'backup_history'
 } as const
 
+/** 确保所有对象仓库都存在（只能在 versionchange 事务中调用） */
+const createMissingStores = (db: IDBDatabase) => {
+  Object.values(STORES).forEach(storeName => {
+    if (!db.objectStoreNames.contains(storeName)) {
+      db.createObjectStore(storeName)
+    }
+  })
+}
+
 /**
  * 打开或初始化 IndexedDB 数据库
+ * 不要写死版本号：先读取本地实际版本，避免本地库版本更高时抛 VersionError
  */
 export const openDB = (): Promise<IDBDatabase> => {
   return new Promise((resolve, reject) => {
@@ -28,18 +37,39 @@ export const openDB = (): Promise<IDBDatabase> => {
       return reject(new Error('IndexedDB 不支持当前环境'))
     }
 
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
+    // 不带版本号打开：已有库直接使用当前版本；全新库会以 v1 创建并触发 onupgradeneeded
+    const request = indexedDB.open(DB_NAME)
 
     request.onerror = () => reject(request.error)
-    request.onsuccess = () => resolve(request.result)
 
-    request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
-      const db = (event.target as IDBOpenDBRequest).result
-      Object.values(STORES).forEach(storeName => {
-        if (!db.objectStoreNames.contains(storeName)) {
-          db.createObjectStore(storeName)
-        }
-      })
+    request.onupgradeneeded = () => {
+      createMissingStores(request.result)
+    }
+
+    request.onsuccess = () => {
+      const db = request.result
+      const hasAllStores = Object.values(STORES).every(storeName =>
+        db.objectStoreNames.contains(storeName)
+      )
+
+      // 本地库版本高于代码预期但对象仓库齐全：直接复用，不再升级
+      if (hasAllStores) {
+        resolve(db)
+        return
+      }
+
+      // 本地库缺少对象仓库：关闭当前连接后用更高版本补建
+      const nextVersion = db.version + 1
+      db.close()
+
+      const upgradeRequest = indexedDB.open(DB_NAME, nextVersion)
+      upgradeRequest.onerror = () => reject(upgradeRequest.error)
+      upgradeRequest.onblocked = () =>
+        reject(new Error('IndexedDB 升级被其他页面占用，请关闭其他标签页后重试'))
+      upgradeRequest.onupgradeneeded = () => {
+        createMissingStores(upgradeRequest.result)
+      }
+      upgradeRequest.onsuccess = () => resolve(upgradeRequest.result)
     }
   })
 }

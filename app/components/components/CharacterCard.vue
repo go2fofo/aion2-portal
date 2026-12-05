@@ -58,6 +58,16 @@ const getCharSource = (char) => {
   return charSourceMap[getCharRegion(char)] || charSourceMap.tw;
 };
 
+// 头像地址兼容：官方接口返回的是相对路径（如 images?gameServerKey=...），需要补全图床域名
+const getProfileImageUrl = (char) => {
+  const url = char?.profileImage;
+  if (!url) return "";
+  if (/^(https?:)?\/\//i.test(url) || url.startsWith("data:") || url.startsWith("blob:")) {
+    return url;
+  }
+  return `https://profileimg.plaync.com/${url.replace(/^\/+/, "")}`;
+};
+
 // 1. 定义 Props
 const props = defineProps({
   // 完整数据
@@ -907,7 +917,7 @@ const getGroupVIPInfo = (groupKey) => {
           >
             <img
               v-if="char.profileImage && !char._imgError"
-              :src="char.profileImage"
+              :src="getProfileImageUrl(char)"
               alt="avatar"
               class="w-full h-full object-cover"
               @error="char._imgError = true"
@@ -2033,7 +2043,7 @@ const getGroupVIPInfo = (groupKey) => {
                   >
                     <img
                       v-if="char.profileImage && !char._imgError"
-                      :src="char.profileImage"
+                      :src="getProfileImageUrl(char)"
                       alt="avatar"
                       class="w-full h-full object-cover"
                       @error="char._imgError = true"

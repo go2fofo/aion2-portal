@@ -1859,7 +1859,7 @@ const settings = reactive({
   compactMode: false,
   showToast: true,
 });
-const oderColorPresets = [
+const energyColorPresets = [
   {
     name: "天空蓝",
     base: "#78afd0",

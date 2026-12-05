@@ -3096,7 +3096,6 @@ defineExpose({
       @task-click="handleTaskClick"
       @text-change="handleTextChange"
       @delete="handleDelete"
-      :groups="gameData?.group"
       :gameData="gameData"
     />
 
