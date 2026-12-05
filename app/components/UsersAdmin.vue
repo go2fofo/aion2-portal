@@ -596,6 +596,95 @@ const activeWeekKinaStats = computed(() => {
   };
 });
 
+// 5. 总吉纳数（按区服合并：台服 / 韩服 / 国际服，不区分具体小区，只做区服内合并）
+const regionKinaMeta = [
+  {
+    id: "tw",
+    label: "台服",
+    text: "text-[#45a6d5]",
+    dot: "bg-[#45a6d5]",
+    chip: "border-[#45a6d5]/25 bg-[#45a6d5]/5 dark:bg-[#45a6d5]/10",
+  },
+  {
+    id: "kr",
+    label: "韩服",
+    text: "text-rose-500 dark:text-rose-400",
+    dot: "bg-rose-500",
+    chip: "border-rose-500/25 bg-rose-500/5 dark:bg-rose-500/10",
+  },
+  {
+    id: "global",
+    label: "国际服",
+    text: "text-emerald-500 dark:text-emerald-400",
+    dot: "bg-emerald-500",
+    chip: "border-emerald-500/25 bg-emerald-500/5 dark:bg-emerald-500/10",
+  },
+];
+
+const regionKinaStats = computed(() => {
+  const today = getTodayDateStr();
+
+  const chars =
+    activeTabGroup.value === "all"
+      ? gameData.value?.characters || []
+      : (gameData.value?.characters || []).filter((c) => c.group === activeTabGroup.value);
+
+  // 初始化三个区服的累加器（同一区服下的所有小区合并统计）
+  const buckets = {};
+  regionKinaMeta.forEach((meta) => {
+    buckets[meta.id] = {
+      charCount: 0,
+      totalGain: 0,
+      totalBound: 0,
+      todayGain: 0,
+      todayBound: 0,
+      weekGain: 0,
+      weekBound: 0,
+    };
+  });
+
+  chars.forEach((char) => {
+    const regionId = getCharRegion(char);
+    const bucket = buckets[regionId] || buckets.tw;
+    bucket.charCount += 1;
+
+    const logs = Array.isArray(char.runLogs) ? char.runLogs : [];
+    logs.forEach((log) => {
+      const gain = Number(log.kinaGain || 0);
+      const bound = Number(log.boundKinaGain || 0);
+
+      // 总吉纳（累计全部日志）
+      bucket.totalGain += gain;
+      bucket.totalBound += bound;
+
+      // 今日
+      if (log.date === today) {
+        bucket.todayGain += gain;
+        bucket.todayBound += bound;
+      }
+
+      // 本周（周三 05:00 周期）
+      if (isLogThisWeek(log)) {
+        bucket.weekGain += gain;
+        bucket.weekBound += bound;
+      }
+    });
+  });
+
+  return regionKinaMeta.map((meta) => {
+    const b = buckets[meta.id];
+    return {
+      ...meta,
+      charCount: b.charCount,
+      total: (b.totalGain + b.totalBound).toFixed(1),
+      totalGain: b.totalGain.toFixed(1),
+      totalBound: b.totalBound.toFixed(1),
+      today: (b.todayGain + b.todayBound).toFixed(1),
+      week: (b.weekGain + b.weekBound).toFixed(1),
+    };
+  });
+});
+
 // 顶部统计面板结束
 
 // 打开新增角色弹窗
@@ -3999,6 +4088,27 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
               <span class="text-[#45a6d5]">{{ activeGroupKinaStats.total }}</span>
               <span class="text-xs font-bold text-slate-400">万吉纳</span>
             </div>
+
+            <!-- 按区服拆分（今日，区服内小区合并） -->
+            <div class="mt-3 grid grid-cols-3 gap-1.5">
+              <div
+                v-for="region in regionKinaStats"
+                :key="region.id"
+                class="rounded-lg border px-2 py-1.5"
+                :class="region.chip"
+              >
+                <div class="flex items-center gap-1">
+                  <span class="w-1 h-1 rounded-full" :class="region.dot"></span>
+                  <span class="text-[9px] font-black" :class="region.text">{{
+                    region.label
+                  }}</span>
+                </div>
+                <div class="mt-0.5 text-xs font-black text-slate-700 dark:text-slate-200">
+                  {{ region.today }}
+                  <span class="ml-0.5 text-[9px] font-bold text-slate-400">万</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 绑定与非绑定细分 -->
@@ -4060,6 +4170,27 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
               }}</span>
               <span class="text-xs font-bold text-slate-400">万吉纳</span>
             </div>
+
+            <!-- 按区服拆分（本周，区服内小区合并） -->
+            <div class="mt-3 grid grid-cols-3 gap-1.5">
+              <div
+                v-for="region in regionKinaStats"
+                :key="region.id"
+                class="rounded-lg border px-2 py-1.5"
+                :class="region.chip"
+              >
+                <div class="flex items-center gap-1">
+                  <span class="w-1 h-1 rounded-full" :class="region.dot"></span>
+                  <span class="text-[9px] font-black" :class="region.text">{{
+                    region.label
+                  }}</span>
+                </div>
+                <div class="mt-0.5 text-xs font-black text-slate-700 dark:text-slate-200">
+                  {{ region.week }}
+                  <span class="ml-0.5 text-[9px] font-bold text-slate-400">万</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 绑定与非绑定细分 -->
@@ -4120,6 +4251,75 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
           class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/80 text-[11px] text-slate-400 dark:text-slate-500 font-medium"
         >
           <!-- 包含当前账号下所有角色的实时累积能量 -->
+        </div>
+      </div>
+
+      <!-- 4. 总吉纳（按区服合并：台服 / 韩服 / 国际服，不区分具体小区） -->
+      <div
+        class="sm:col-span-2 md:col-span-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-shadow"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div
+              class="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50"
+            ></div>
+            <span
+              class="text-slate-400 dark:text-slate-500 text-xs font-bold tracking-wider uppercase"
+            >
+              总吉纳 (万)
+            </span>
+            <span
+              class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700/80"
+            >
+              区服合并 · 不分小区
+            </span>
+          </div>
+          <span
+            class="text-[10px] font-black px-2.5 py-0.5 rounded-lg bg-[#45a6d5]/10 dark:bg-[#45a6d5]/20 text-[#45a6d5] border border-[#45a6d5]/20 dark:border-[#45a6d5]/30"
+          >
+            {{
+              activeTabGroup === "all"
+                ? "全部汇总"
+                : gameData?.groups?.find((g) => g?.id === activeTabGroup)?.name
+            }}
+          </span>
+        </div>
+
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div
+            v-for="region in regionKinaStats"
+            :key="region.id"
+            class="rounded-xl border p-3 transition-colors"
+            :class="region.chip"
+          >
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full" :class="region.dot"></span>
+                <span class="text-xs font-black" :class="region.text">{{ region.label }}</span>
+              </div>
+              <span class="text-[10px] font-bold text-slate-400">
+                {{ region.charCount }} 角色
+              </span>
+            </div>
+
+            <div class="mt-2 flex items-baseline gap-1">
+              <span class="text-3xl font-black tracking-tight" :class="region.text">
+                {{ region.total }}
+              </span>
+              <span class="text-[10px] font-bold text-slate-400">万</span>
+            </div>
+
+            <div
+              class="mt-2 pt-2 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-[10px] font-bold"
+            >
+              <span class="text-slate-500 dark:text-slate-400">
+                非绑 {{ region.totalGain }}万
+              </span>
+              <span class="text-slate-500 dark:text-slate-400">
+                绑定 {{ region.totalBound }}万
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
