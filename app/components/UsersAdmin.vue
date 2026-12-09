@@ -1920,6 +1920,8 @@ const cardConfig = reactive({
   showToast: true,
   // 确认按钮点击一次后背景置灰（仅视觉反馈，不影响功能），默认关闭
   confirmGreyAfterClick: false,
+  // 圣域快捷完成：单击圣域卡片直接完成 1 次挑战（带二次确认），默认关闭
+  sanctuaryQuickComplete: false,
 
   energy: {
     baseColor: "#78afd0",
@@ -8175,6 +8177,48 @@ const handleTeamIndexChange = (currentIndex, rawVal) => {
                         class="w-4 h-4 rounded-full bg-white dark:bg-slate-900 transition-transform shadow-sm"
                         :class="
                           cardConfig.confirmGreyAfterClick
+                            ? 'translate-x-6'
+                            : 'translate-x-0'
+                        "
+                      ></div>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- ================================================= -->
+                <!-- 圣域快捷完成 -->
+                <!-- ================================================= -->
+                <div
+                  class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50"
+                >
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-sm font-black text-slate-800 dark:text-slate-200">
+                        圣域快捷完成
+                      </div>
+
+                      <div class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+                        单击圣域卡片直接完成 1 次挑战（会弹窗二次确认），默认关闭
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      @click="
+                        cardConfig.sanctuaryQuickComplete =
+                          !cardConfig.sanctuaryQuickComplete
+                      "
+                      class="w-12 h-6 rounded-full transition-colors relative p-1 cursor-pointer shrink-0"
+                      :class="
+                        cardConfig.sanctuaryQuickComplete
+                          ? 'bg-[#45a6d5]'
+                          : 'bg-slate-300 dark:bg-slate-700'
+                      "
+                    >
+                      <div
+                        class="w-4 h-4 rounded-full bg-white dark:bg-slate-900 transition-transform shadow-sm"
+                        :class="
+                          cardConfig.sanctuaryQuickComplete
                             ? 'translate-x-6'
                             : 'translate-x-0'
                         "

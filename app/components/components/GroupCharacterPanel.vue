@@ -831,6 +831,9 @@ const handleTaskClick = async (char, field, tab, clickType) => {
       if (clickType == "dbclick") {
         //发送给父组件
         emit("task-click", char, "globalDbClick", "sanctuary", "dbclick");
+      } else if (props.cardConfig?.sanctuaryQuickComplete) {
+        // 圣域快捷完成：单击直接完成 1 次（内部有二次确认）
+        await handleQuickCompleteSanctuary(char, field);
       } else {
         await handleClickGameplay(char, "consume");
         // 国际服（Steam）没有圣域副本，直接回退到该区域第一个可用的大类
@@ -2118,6 +2121,44 @@ const handleExecuteConsume = async (ecType) => {
   isConsumeSubmitting.value = true;
   try {
     await executeConsume(ecType);
+  } finally {
+    isConsumeSubmitting.value = false;
+  }
+};
+
+// 圣域快捷完成：单击卡片直接完成 1 次挑战（内部有二次确认）
+const handleQuickCompleteSanctuary = async (char, bossKey) => {
+  if (isConsumeSubmitting.value) return;
+
+  const sanctuaryList = getDungeonListByRegion(getCharRegion(char), "sanctuary");
+  const sanctuaryMenu = { s1: 0, s2: 1, s3: 2, s4: 3 };
+  const dungeonIndex = sanctuaryMenu[bossKey];
+  const dungeon = sanctuaryList[dungeonIndex];
+
+  if (!dungeon) {
+    $alert("当前区域暂未开放该圣域副本！");
+    return;
+  }
+
+  const maxLimit = Number(char?.sanctuary?.[bossKey]) || dungeon.maxLimit || 1;
+  const used = Number(char?.sanctuaryRuns?.[bossKey]) || 0;
+  if (used >= maxLimit) {
+    $alert("该圣域副本本周已经打完了！");
+    return;
+  }
+
+  // 复用现有消耗逻辑：先准备该角色与目标副本的表单状态
+  gameplayCharForm.value = cloneDeep(char);
+  consumeForm.value.dungeonType = "sanctuary";
+  consumeForm.value.selectedDungeonIndex = dungeonIndex;
+  consumeForm.value.selectedDiffIndex = 0;
+  consumeForm.value.calcInput = 1;
+  consumeForm.value.activeCalcTab = "runs";
+
+  isConsumeSubmitting.value = true;
+  try {
+    // executeConsume 内部会弹出二次确认
+    await executeConsume("quick");
   } finally {
     isConsumeSubmitting.value = false;
   }
