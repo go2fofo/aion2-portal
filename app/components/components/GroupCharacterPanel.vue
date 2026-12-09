@@ -830,7 +830,7 @@ const handleTaskClick = async (char, field, tab, clickType) => {
     case "sanctuary": //消耗奥德跳转到圣域
       if (clickType == "dbclick") {
         //发送给父组件
-        emit("task-click", char, "globalDbClick", 'sanctuary', "dbclick");
+        emit("task-click", char, "globalDbClick", "sanctuary", "dbclick");
       } else {
         await handleClickGameplay(char, "consume");
         // 国际服（Steam）没有圣域副本，直接回退到该区域第一个可用的大类
@@ -1536,8 +1536,7 @@ const calculationByRuns = computed(() => {
     // 单把吉纳产出：收益率恒为 100%（不衰减），
     // 超过阈值（allBound）后，非绑定基纳全部转为绑定吉纳
     if (decayRule.allBound) {
-      totalBoundKina +=
-        (baseKina + baseBoundKina) * rewardMultiplier * decayRate;
+      totalBoundKina += (baseKina + baseBoundKina) * rewardMultiplier * decayRate;
     } else {
       totalKina += baseKina * rewardMultiplier * decayRate;
       totalBoundKina += baseBoundKina * rewardMultiplier * decayRate;
@@ -1627,8 +1626,7 @@ const calculationByEnergy = computed(() => {
 
     // 收益率恒为 100%（不衰减），超过阈值（allBound）后基纳全部转为绑定吉纳
     if (decayRule.allBound) {
-      totalBoundKina +=
-        (baseKina + baseBoundKina) * rewardMultiplier * decayRate;
+      totalBoundKina += (baseKina + baseBoundKina) * rewardMultiplier * decayRate;
     } else {
       totalKina += baseKina * rewardMultiplier * decayRate;
       totalBoundKina += baseBoundKina * rewardMultiplier * decayRate;
@@ -1659,9 +1657,7 @@ const currentCalculationResult = computed(() => {
   const applyBoundRule = (rawKina, rawBound) => {
     return {
       kinaGain: allBound ? 0 : Math.round(rawKina),
-      boundKinaGain: allBound
-        ? Math.round(rawKina + rawBound)
-        : Math.round(rawBound),
+      boundKinaGain: allBound ? Math.round(rawKina + rawBound) : Math.round(rawBound),
     };
   };
 
@@ -1746,6 +1742,52 @@ const calculatedEnergyCost = computed(() => {
     return calculationByEnergy.value.actualEnergy;
   }
 });
+
+// 当前副本是否不消耗奥德（例如圣域：energy 配置为 0）
+const isFreeDungeon = computed(() => singleEnergyCost.value <= 0);
+
+// 当前区域是否有圣域（圣域不消耗奥德，0 奥德也应允许进入消耗界面）
+const hasSanctuaryDungeons = computed(
+  () => (currentDungeonState.value?.sanctuary || []).length > 0
+);
+
+// 正在提交消耗（防止重复点击导致重复扣减）
+const isConsumeSubmitting = ref(false);
+
+// 确认按钮是否已经点过一次（仅用于「点击后置灰」的视觉反馈）
+const confirmClickedOnce = ref(false);
+
+// 是否启用「点击后置灰」：只改背景色，不影响按钮功能
+const showConsumeClickedGrey = computed(
+  () => !!props.cardConfig?.confirmGreyAfterClick && confirmClickedOnce.value
+);
+
+// 点击后保持置灰，只有关闭弹窗（页面）时才重置
+watch(
+  () => openGameplay.value,
+  (open) => {
+    if (!open) confirmClickedOnce.value = false;
+  }
+);
+
+// 是否允许执行消耗：0 消耗副本允许 0 奥德，但必须选中难度并输入有效次数
+const canExecuteConsume = computed(() => {
+  if (isConsumeSubmitting.value) return false;
+  if (!currentSelectedDiff.value) return false;
+
+  const inputVal = Number(consumeForm.value.calcInput) || 0;
+  if (inputVal <= 0) return false;
+
+  const totalEnergy =
+    (gameplayCharForm.value?.energy || 0) + (gameplayCharForm.value?.storedEnergy || 0);
+
+  if (calculatedEnergyCost.value > totalEnergy) return false;
+
+  // 非零消耗副本必须能实际扣到奥德，避免空输入 / 一次都刷不了时误执行
+  if (calculatedEnergyCost.value <= 0 && !isFreeDungeon.value) return false;
+
+  return true;
+});
 const currentDecayRate = computed(() => currentDecayRule.value.rate);
 const currentDecayRuleLabel = computed(() => currentDecayRule.value.label);
 // 当前阶梯是否“全部转绑定吉纳”（超过阈值：远征62 / 超越14）
@@ -1767,10 +1809,10 @@ const calculatedBoundKinaGain = computed(() => {
   if (!currentSelectedDiff.value) return 0;
   const baseBound = currentSelectedDiff.value.boundKina || 0;
   const baseKina = currentSelectedDiff.value.kina || 0;
-  const boundBase = currentDecayRule.value?.allBound
-    ? baseBound + baseKina
-    : baseBound;
-  return Number((boundBase * getRewardMultiplier.value * currentDecayRate.value).toFixed(2));
+  const boundBase = currentDecayRule.value?.allBound ? baseBound + baseKina : baseBound;
+  return Number(
+    (boundBase * getRewardMultiplier.value * currentDecayRate.value).toFixed(2)
+  );
 });
 
 // 计算吉纳总收益
@@ -1821,13 +1863,20 @@ watch(
 );
 
 // 7. 执行扣除奥德逻辑（全面支持批量次数/奥德输入、阶梯衰减与收益流水记录）
-const handleExecuteConsume = async (ecType) => {
+const executeConsume = async (ecType) => {
   // 1. 获取当前模式下实际要增加的挑战次数与奥德消耗
-  const isRunsTab = consumeForm.value.activeCalcTab === "runs";
+  // 0 消耗副本（圣域）没有“按奥德反推”的意义，统一按次数执行
+  const freeDungeon = singleEnergyCost.value <= 0;
+  const isRunsTab = consumeForm.value.activeCalcTab === "runs" || freeDungeon;
   const inputVal = Number(consumeForm.value.calcInput) || 0;
 
   if (inputVal <= 0) {
     $alert("请输入有效的计算数值（次数或奥德）！");
+    return;
+  }
+
+  if (!currentSelectedDiff.value) {
+    $alert("请先选择具体的副本和难度！");
     return;
   }
 
@@ -1871,8 +1920,13 @@ const handleExecuteConsume = async (ecType) => {
   }
 
   // 3. 弹出确认框（展示实际要消耗的奥德、次数及预计收益）
+  const consumeTip =
+    totalCostEnergy > 0
+      ? `确定要消耗 ${totalCostEnergy} 点奥德完成 ${addRunsCount} 次挑战吗？`
+      : `本次挑战不消耗奥德，确定完成 ${addRunsCount} 次挑战吗？`;
+
   const confirmed = await $confirm?.(
-    `确定要消耗 ${totalCostEnergy} 点奥德完成 ${addRunsCount} 次挑战吗？\n预计可获得吉纳：${(
+    `${consumeTip}\n预计可获得吉纳：${(
       currentCalculationResult.value?.totalGain || 0
     ).toFixed(2)} 万`,
     "提示",
@@ -2051,10 +2105,24 @@ const handleExecuteConsume = async (ecType) => {
   emit("update-character", updatedCharacter);
   emit("update-groups", newGroups);
 
-  if(ecType=='clone'){
-    openGameplay.value=false
+  if (ecType == "clone") {
+    openGameplay.value = false;
   }
 };
+
+// 对外暴露的消耗入口：提交期间置灰，避免重复点击
+const handleExecuteConsume = async (ecType) => {
+  if (isConsumeSubmitting.value) return;
+  // 记录已点击（仅用于 cardConfig.confirmGreyAfterClick 的视觉反馈）
+  confirmClickedOnce.value = true;
+  isConsumeSubmitting.value = true;
+  try {
+    await executeConsume(ecType);
+  } finally {
+    isConsumeSubmitting.value = false;
+  }
+};
+
 // 过滤后的具体副本列表（若圣域对应的 s1/s2/s3 次数用尽则自动隐藏该项）
 const filteredDungeonList = computed(() => {
   const list = currentDungeonList.value || [];
@@ -3439,7 +3507,12 @@ defineExpose({
             <!-- 第一个分组：消耗奥德分组内容 -->
             <div v-if="activeTab === 'consume'" class="space-y-6">
               <template
-                v-if="gameplayCharForm?.energy > 0 || gameplayCharForm?.storedEnergy > 0"
+                v-if="
+                  gameplayCharForm?.energy > 0 ||
+                  gameplayCharForm?.storedEnergy > 0 ||
+                  isFreeDungeon ||
+                  hasSanctuaryDungeons
+                "
               >
                 <!-- 副本类型与吉纳收益联动配置卡片 -->
                 <div
@@ -3463,7 +3536,9 @@ defineExpose({
                     >
                     <div
                       class="grid gap-2"
-                      :class="dungeonTypeTabs.length === 2 ? 'grid-cols-2' : 'grid-cols-3'"
+                      :class="
+                        dungeonTypeTabs.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
+                      "
                     >
                       <button
                         type="button"
@@ -7147,17 +7222,13 @@ defineExpose({
             <button
               type="button"
               v-if="gameplayCharForm?.characterId && activeTab === 'consume'"
-              :disabled="
-                calculatedEnergyCost >
-                  (gameplayCharForm?.energy || 0) +
-                    (gameplayCharForm?.storedEnergy || 0) || calculatedEnergyCost <= 0
-              "
+              :disabled="!canExecuteConsume"
               class="px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-2"
               :class="[
-                calculatedEnergyCost >
-                  (gameplayCharForm?.energy || 0) +
-                    (gameplayCharForm?.storedEnergy || 0) || calculatedEnergyCost <= 0
+                !canExecuteConsume
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                  : showConsumeClickedGrey
+                  ? 'bg-slate-300 dark:bg-slate-600 text-slate-500 dark:text-slate-300 shadow-none cursor-pointer'
                   : 'bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20 cursor-pointer',
               ]"
               @click="handleExecuteConsume"
@@ -7170,26 +7241,23 @@ defineExpose({
               >
                 奥德能量不足无法消耗，请补充后重试。
               </span>
+              <span v-else-if="isFreeDungeon">确认完成挑战（不消耗奥德）不关闭</span>
               <span v-else>
                 确认消耗
                 {{ calculatedEnergyCost }} 点奥德不关闭
               </span>
             </button>
- <!-- 确认消耗快捷按钮 -->
+            <!-- 确认消耗快捷按钮 -->
             <button
               type="button"
               v-if="gameplayCharForm?.characterId && activeTab === 'consume'"
-              :disabled="
-                calculatedEnergyCost >
-                  (gameplayCharForm?.energy || 0) +
-                    (gameplayCharForm?.storedEnergy || 0) || calculatedEnergyCost <= 0
-              "
+              :disabled="!canExecuteConsume"
               class="px-8 py-3 rounded-xl font-black text-sm transition-all flex items-center justify-center gap-2"
               :class="[
-                calculatedEnergyCost >
-                  (gameplayCharForm?.energy || 0) +
-                    (gameplayCharForm?.storedEnergy || 0) || calculatedEnergyCost <= 0
+                !canExecuteConsume
                   ? 'bg-slate-300 text-slate-400 cursor-not-allowed shadow-none'
+                  : showConsumeClickedGrey
+                  ? 'bg-slate-300 dark:bg-slate-600 text-slate-500 dark:text-slate-300 shadow-none cursor-pointer'
                   : 'bg-amber-600 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20 cursor-pointer',
               ]"
               @click="handleExecuteConsume('clone')"
@@ -7202,6 +7270,7 @@ defineExpose({
               >
                 奥德能量不足无法消耗，请补充后重试。
               </span>
+              <span v-else-if="isFreeDungeon">确认完成挑战（不消耗奥德）并关闭</span>
               <span v-else>
                 确认消耗
                 {{ calculatedEnergyCost }} 点奥德并关闭

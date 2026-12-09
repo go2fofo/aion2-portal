@@ -244,21 +244,21 @@ export const KinahOdSate = {
         // },
         {
           mode: "阶段3",
-          energy: 60,
+          energy: 80,
           kina: 280,
           boundKina: 280,
           total: 560,
         },
         {
           mode: "阶段2",
-          energy: 60,
+          energy: 80,
           kina: 240,
           boundKina: 240,
           total: 480,
         },
         {
           mode: "阶段1",
-          energy: 60,
+          energy: 80,
           kina: 200,
           boundKina: 200,
           total: 400,
@@ -608,21 +608,23 @@ export const KinahOdSateGlobal = {
     // },
   ],
 
-  // 国际服暂无圣域副本（保留空数组，UI 会自动隐藏「圣域」页签）
-  sanctuary: [   {
+  // 国际服圣域（圣域不消耗奥德，energy 统一为 0）
+  sanctuary: [
+    {
       stars: 5,
       name: "深渊重铸: 卢德菜",
       key: "s1",
       difficulties: [
         {
           mode: "默认",
-          energy: 80,
+          energy: 0,
           kina: 400,
           boundKina: 0,
           total: 400,
         },
       ],
-    },],
+    },
+  ],
 };
 
 // 区域 -> 副本配置映射：台服(tw)、韩服(kr) 共用一套；国际服(global) 独立一套
